@@ -200,7 +200,7 @@ Resolvit performs multiple residual-drift estimation iterations using different 
 With the default parameters, four iterations are performed with offsets:
 
 ```text
-[0, 1/2, 1/4, 1/3]
+[0, 1/2, 1/4, 3/4]
 ```
 
 of the specified `bin_size`.
@@ -210,7 +210,7 @@ The diagnostic files therefore correspond to:
 * `residuals_iteration_1.*` — residuals obtained from the initial temporal binning with zero offset.
 * `residuals_iteration_2.*` — residuals obtained using an offset of `1/2 × bin_size`.
 * `residuals_iteration_3.*` — residuals obtained using an offset of `1/4 × bin_size`.
-* `residuals_iteration_4.*` — residuals obtained using an offset of `1/3 × bin_size`.
+* `residuals_iteration_4.*` — residuals obtained using an offset of `3/4 × bin_size`.
 
 The residual correction from each iteration is applied to the events before the next iteration.
 

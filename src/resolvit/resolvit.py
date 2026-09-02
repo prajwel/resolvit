@@ -13,10 +13,10 @@ from datetime import datetime
 from scipy import interpolate
 
 
-__version__ = "0.3.2"
+__version__ = "0.3.3"
 
 DEFAULT_BIN_SIZE = 100.0  # seconds
-DEFAULT_ITERATION_OFFSETS = [0, 1 / 2, 1 / 4, 1 / 3]
+DEFAULT_ITERATION_OFFSETS = [0, 1 / 2, 1 / 4, 3 / 4]
 DEFAULT_TOTAL_EVENTS_FRACTION = 0.75
 DEFAULT_UPPER_LIMIT = 10  # sub-pixels
 
@@ -619,7 +619,7 @@ def process_observation(
     iteration_offsets : sequence of float, optional
         Fractional temporal offsets used for successive correction
         iterations. If omitted, the default sequence
-        ``[0, 1/2, 1/4, 1/3]`` is used.
+        ``[0, 1/2, 1/4, 3/4]`` is used.
 
     total_events_fraction : float, default=0.75
         Minimum fraction of the median event count required for a
