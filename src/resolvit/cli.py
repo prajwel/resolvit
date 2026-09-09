@@ -3,7 +3,7 @@ import argparse
 from .resolvit import (
     process_observation,
     DEFAULT_BIN_SIZE,
-    DEFAULT_TOTAL_EVENTS_FRACTION,
+    DEFAULT_MIN_EVENTS_AFTER_BKG,
     __version__,
 )
 
@@ -38,12 +38,13 @@ def main():
     )
 
     parser.add_argument(
-        "--event-fraction",
-        type=float,
-        default=DEFAULT_TOTAL_EVENTS_FRACTION,
-        metavar="FRACTION",
+        "--min-events-after-bkg",
+        type=int,
+        default=DEFAULT_MIN_EVENTS_AFTER_BKG,
+        metavar="EVENTS",
         help=(
-            f"Fraction of median events required for a bin (default: {DEFAULT_TOTAL_EVENTS_FRACTION})"
+            "Minimum number of events remaining after background removal "
+            f"required for a bin (default: {DEFAULT_MIN_EVENTS_AFTER_BKG})"
         ),
     )
 
@@ -52,7 +53,7 @@ def main():
     process_observation(
         args.observation_dir,
         bin_size=args.bin_size,
-        total_events_fraction=args.event_fraction,
+        min_events_after_bkg=args.min_events_after_bkg,
     )
 
 

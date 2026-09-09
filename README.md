@@ -40,10 +40,13 @@ from resolvit import process_observation
 process_observation(
     "20160101_A01_123T01_0123456789_level2",
     bin_size=50,
+    min_events_after_bkg=200,
 )
 ```
 
-`bin_size` specifies the temporal bin size, in seconds, used to estimate residual image shifts.
+`bin_size` specifies the temporal bin size, in seconds, used to estimate residual image shifts. The default value is `100`.
+
+`min_events_after_bkg` specifies the minimum number of photon events that must remain in a temporal bin after background removal for the bin to be used in residual drift estimation. The default value is `100`.
 
 ## Command-line usage
 
@@ -60,6 +63,13 @@ resolvit 20160101_A01_123T01_0123456789_level2 \
     --bin-size 50
 ```
 
+Specify the minimum number of events required after background removal:
+
+```bash
+resolvit 20160101_A01_123T01_0123456789_level2 \
+    --min-events-after-bkg 200
+```
+
 Show the installed version:
 
 ```bash
@@ -68,7 +78,11 @@ resolvit --version
 
 ## Method
 
-Resolvit divides the events list into temporal bins and measures residual image shifts between bins using image cross-correlation. The measured shifts are applied as sub-pixel corrections to individual photon events. Multiple iterations with different temporal offsets are performed to reduce bin-edge effects.
+Resolvit divides the events list into temporal bins and measures residual image shifts between bins using image cross-correlation. Before a bin is used for residual drift estimation, background removal is applied and the number of remaining photon events is determined.
+
+Only temporal bins containing at least the specified minimum number of photon events after background removal are used for residual drift estimation. The first accepted bin is used as the reference bin. The measured shifts are then applied as sub-pixel corrections to individual photon events.
+
+Multiple iterations with different temporal offsets are performed by default.
 
 ## Output products
 
@@ -153,9 +167,9 @@ where:
 
 * `t_end` — end time of the temporal bin, in the same time system.
 
-* `total_events` — total number of events in the temporal bin, including both source and background events.
+* `total_events` — total number of events in the temporal bin before background removal, including both source and background events.
 
-* `events_after_bkg_removal` — total number of events in the temporal bin, after removal of background events.
+* `events_after_bkg_removal` — number of photon events remaining in the temporal bin after background removal.
 
 * `dx` — measured residual shift in the detector X direction, in sub-pixels.
 
@@ -174,13 +188,13 @@ For example:
 ...
 ```
 
-Only temporal bins containing more than
+Only temporal bins for which
 
 ```text
-total_events_fraction × median(total_events)
+events_after_bkg_removal >= min_events_after_bkg
 ```
 
-events are used for residual estimation. The default value of `total_events_fraction` is `0.75`.
+are used for residual drift estimation. The default value of `min_events_after_bkg` is `100`.
 
 The first accepted temporal bin is used as the reference bin and therefore has:
 
@@ -189,7 +203,7 @@ dx = 0
 dy = 0
 ```
 
-For subsequent bins, `dx` and `dy` represent the measured shift relative to this reference, as determined by image cross-correlation.
+For subsequent accepted bins, `dx` and `dy` represent the measured shift relative to this reference, as determined by image cross-correlation.
 
 The corresponding `residuals_iteration_N.png` file shows `dx` and `dy` as a function of the midpoint time of each temporal bin.
 

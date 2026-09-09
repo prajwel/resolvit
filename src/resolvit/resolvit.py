@@ -13,11 +13,11 @@ from datetime import datetime
 from scipy import interpolate
 
 
-__version__ = "0.3.3"
+__version__ = "0.4.0"
 
 DEFAULT_BIN_SIZE = 100.0  # seconds
 DEFAULT_ITERATION_OFFSETS = [0, 1 / 2, 1 / 4, 3 / 4]
-DEFAULT_TOTAL_EVENTS_FRACTION = 0.75
+DEFAULT_MIN_EVENTS_AFTER_BKG = 100
 DEFAULT_UPPER_LIMIT = 10  # sub-pixels
 
 
@@ -25,7 +25,7 @@ def write_processing_log(
     paths,
     events_list,
     bin_size,
-    total_events_fraction,
+    min_events_after_bkg,
     iteration_offsets,
 ):
     with open(paths.log_file, "w") as logfile:
@@ -48,7 +48,7 @@ def write_processing_log(
         logfile.write("Algorithm parameters\n")
         logfile.write("--------------------\n")
         logfile.write(f"Bin size         : {bin_size}\n")
-        logfile.write(f"Event fraction   : " f"{total_events_fraction}\n")
+        logfile.write(f"Min events after bkg removal : {min_events_after_bkg}\n")
         logfile.write(f"Iterations       : " f"{len(iteration_offsets)}\n")
 
         for i, offset in enumerate(
@@ -302,7 +302,7 @@ def calculate_residuals(
     events_list,
     bin_size,
     start_offset,
-    total_events_fraction,
+    min_events_after_bkg,
     iteration_no,
     paths,
 ):
@@ -335,13 +335,16 @@ def calculate_residuals(
                 }
             )
 
-    total_events = np.array([b["total_events"] for b in binned_data])
-    total_events_threshold = np.median(total_events) * total_events_fraction
-
     reference_data = None
     residuals = []
     for data in binned_data:
-        if data["total_events"] > total_events_threshold:
+        temp_correlator = EventListCorrelator(data, data)
+        temp_image = temp_correlator.get_image_after_bkg_removal(
+            data, np.arange(0, 4801, 1)
+        )
+        events_after_bkg_removal = np.round(np.sum(temp_image))
+
+        if events_after_bkg_removal >= min_events_after_bkg:
             if reference_data is None:
                 reference_data = {
                     "time": data["time"],
@@ -349,14 +352,6 @@ def calculate_residuals(
                     "fy": data["fy"],
                     "photons": data["photons"],
                 }
-
-                reference_correlation = EventListCorrelator(
-                    reference_data, reference_data
-                )
-                reference_image = reference_correlation.get_image_after_bkg_removal(
-                    reference_data, np.arange(0, 4801, 1)
-                )
-                events_after_bkg_removal = np.round(np.sum(reference_image))
 
                 residuals.append(
                     {
@@ -502,7 +497,7 @@ def add_resolvit_keywords(header, source_header):
     header.append(source_header.cards["RESOLVIT"])
     header.append(source_header.cards["RSLV_VER"])
     header.append(source_header.cards["RSLV_BIN"])
-    header.append(source_header.cards["RSLV_FR"])
+    header.append(source_header.cards["RSLV_MIN"])
     header.append(source_header.cards["RSLV_ITL"])
 
     for i in range(1, source_header["RSLV_ITL"] + 1):
@@ -599,7 +594,7 @@ def process_observation(
     observation_dir,
     bin_size=DEFAULT_BIN_SIZE,
     iteration_offsets=None,
-    total_events_fraction=DEFAULT_TOTAL_EVENTS_FRACTION,
+    min_events_after_bkg=DEFAULT_MIN_EVENTS_AFTER_BKG,
 ):
     """
     Process all UVIT Level2 events lists within an observation.
@@ -621,9 +616,9 @@ def process_observation(
         iterations. If omitted, the default sequence
         ``[0, 1/2, 1/4, 3/4]`` is used.
 
-    total_events_fraction : float, default=0.75
-        Minimum fraction of the median event count required for a
-        temporal bin to be used for residual drift estimation.
+    min_events_after_bkg : int, default=100
+        Minimum number of events remaining after background removal
+        for a temporal bin to be used for residual drift estimation.
 
     Notes
     -----
@@ -663,7 +658,7 @@ def process_observation(
             output_dir,
             bin_size,
             iteration_offsets,
-            total_events_fraction,
+            min_events_after_bkg,
         )
 
         generate_products(
@@ -678,7 +673,7 @@ def process_events_list(
     output_dir,
     bin_size,
     iteration_offsets,
-    total_events_fraction,
+    min_events_after_bkg,
 ):
     """
     Process a single UVIT Level2 events list.
@@ -703,9 +698,9 @@ def process_events_list(
         Fractional temporal offsets used for successive correction
         iterations.
 
-    total_events_fraction : float
-        Minimum fraction of the median event count required for a
-        temporal bin to participate in residual drift estimation.
+    min_events_after_bkg : int
+        Minimum number of events remaining after background removal
+        for a temporal bin to participate in residual drift estimation.
 
     Returns
     -------
@@ -721,7 +716,7 @@ def process_events_list(
         paths,
         events_list,
         bin_size,
-        total_events_fraction,
+        min_events_after_bkg,
         iteration_offsets,
     )
 
@@ -735,7 +730,7 @@ def process_events_list(
             current_file,
             bin_size,
             offset,
-            total_events_fraction,
+            min_events_after_bkg,
             i,
             paths,
         )
@@ -755,9 +750,9 @@ def process_events_list(
         header["RESOLVIT"] = (True, "Processed using Resolvit")
         header["RSLV_VER"] = (__version__, "Resolvit version")
         header["RSLV_BIN"] = (bin_size, "Time bin size (s)")
-        header["RSLV_FR"] = (
-            total_events_fraction,
-            "Event fraction threshold",
+        header["RSLV_MIN"] = (
+            min_events_after_bkg,
+            "Minimum events after background removal",
         )
         header["RSLV_ITL"] = (
             len(iteration_offsets),
