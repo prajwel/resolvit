@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import warnings
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -13,12 +14,16 @@ from datetime import datetime
 from scipy import interpolate
 
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"
 
 DEFAULT_BIN_SIZE = 100.0  # seconds
 DEFAULT_ITERATION_OFFSETS = [0, 1 / 2, 1 / 4, 3 / 4]
 DEFAULT_MIN_EVENTS_AFTER_BKG = 100
 DEFAULT_UPPER_LIMIT = 10  # sub-pixels
+
+
+class InsufficientEventsError(RuntimeError):
+    """Raised when there are too few qualifying temporal bins for drift estimation."""
 
 
 def write_processing_log(
@@ -337,6 +342,8 @@ def calculate_residuals(
 
     reference_data = None
     residuals = []
+    total_bins = len(binned_data)
+    qualifying_bins = 0
     for data in binned_data:
         temp_correlator = EventListCorrelator(data, data)
         temp_image = temp_correlator.get_image_after_bkg_removal(
@@ -345,6 +352,8 @@ def calculate_residuals(
         events_after_bkg_removal = np.round(np.sum(temp_image))
 
         if events_after_bkg_removal >= min_events_after_bkg:
+            qualifying_bins += 1
+
             if reference_data is None:
                 reference_data = {
                     "time": data["time"],
@@ -391,6 +400,40 @@ def calculate_residuals(
                         "dy": dy,
                     }
                 )
+
+    if qualifying_bins == 0:
+        raise InsufficientEventsError(
+            f"No temporal bins met the minimum event threshold "
+            f"({min_events_after_bkg}) in "
+            f"{paths.corrected_events_list.name}, iteration "
+            f"{iteration_no}. All {total_bins} non-empty temporal "
+            "bins were rejected. Residual drift could not be estimated."
+        )
+
+    rejected_bins = total_bins - qualifying_bins
+
+    if rejected_bins > total_bins / 2:
+        warnings.warn(
+            f"{paths.corrected_events_list.name}, iteration "
+            f"{iteration_no}: {rejected_bins}/{total_bins} "
+            f"temporal bins ({100 * rejected_bins / total_bins:.1f}%) "
+            f"fell below the minimum event threshold "
+            f"({min_events_after_bkg}). Only {qualifying_bins} "
+            "qualifying bins remain; drift-estimation reliability "
+            "may be reduced.",
+            UserWarning,
+            stacklevel=2,
+        )
+
+    if qualifying_bins < 2:
+        raise InsufficientEventsError(
+            f"Insufficient qualifying temporal bins in "
+            f"{paths.corrected_events_list.name}, iteration "
+            f"{iteration_no}: {qualifying_bins}/{total_bins} "
+            f"non-empty bins met the minimum event threshold "
+            f"({min_events_after_bkg}). At least two qualifying "
+            "bins are required to estimate relative drift."
+        )
 
     plot_residuals(
         residuals,
