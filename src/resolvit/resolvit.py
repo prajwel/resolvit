@@ -14,9 +14,10 @@ from datetime import datetime
 from scipy import interpolate
 
 
-__version__ = "0.4.1"
+__version__ = "0.4.2"
 
 DEFAULT_BIN_SIZE = 100.0  # seconds
+MAX_BIN_SIZE = 1000.0  # seconds
 DEFAULT_ITERATION_OFFSETS = [0, 1 / 2, 1 / 4, 3 / 4]
 DEFAULT_MIN_EVENTS_AFTER_BKG = 100
 DEFAULT_UPPER_LIMIT = 10  # sub-pixels
@@ -24,6 +25,14 @@ DEFAULT_UPPER_LIMIT = 10  # sub-pixels
 
 class InsufficientEventsError(RuntimeError):
     """Raised when there are too few qualifying temporal bins for drift estimation."""
+
+
+def _validate_bin_size(bin_size):
+    if not 0 < bin_size <= MAX_BIN_SIZE:
+        raise ValueError(
+            f"bin_size must be greater than 0 and at most {MAX_BIN_SIZE:g} s "
+            f"(got {bin_size!r})."
+        )
 
 
 def write_processing_log(
@@ -652,7 +661,7 @@ def process_observation(
         Root directory of the UVIT observation.
 
     bin_size : float, default=100.0
-        Temporal bin size, in seconds, used for residual drift estimation.
+        Temporal bin size in seconds, with 0 < bin_size <= 1000.
 
     iteration_offsets : sequence of float, optional
         Fractional temporal offsets used for successive correction
@@ -670,6 +679,8 @@ def process_observation(
     written to a ``resolvit_data_products`` directory within the
     observation.
     """
+
+    _validate_bin_size(bin_size)
 
     if iteration_offsets is None:
         iteration_offsets = DEFAULT_ITERATION_OFFSETS
@@ -735,7 +746,7 @@ def process_events_list(
         will be written.
 
     bin_size : float
-        Temporal bin size, in seconds.
+        Temporal bin size in seconds, with 0 < bin_size <= 1000.
 
     iteration_offsets : sequence of float
         Fractional temporal offsets used for successive correction
@@ -750,6 +761,8 @@ def process_events_list(
     ResolvitPaths
         Object describing the locations of the generated products.
     """
+
+    _validate_bin_size(bin_size)
 
     print(f"Processing {Path(events_list).name}")
 
